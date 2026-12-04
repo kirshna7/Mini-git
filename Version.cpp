@@ -47,7 +47,7 @@ void Version::setTimestamp(const std::string& timeStr) {
     timestamp = timeStr;
 }
 
-// Swaps content values between two nodes without mutating next pointers
+
 void Version::swapData(Version* other) {
     if (other == nullptr) return;
     std::swap(versionId, other->versionId);

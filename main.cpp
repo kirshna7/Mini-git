@@ -3,9 +3,7 @@
 #include <limits>
 #include "MiniGit.h"
 
-// ============================================================================
-// Safe Input Helper Functions (Prevent Crashes & Handle Edge Cases)
-// ============================================================================
+
 
 int getValidatedInteger(const std::string& prompt, int minVal, int maxVal) {
     while (true) {
@@ -19,7 +17,7 @@ int getValidatedInteger(const std::string& prompt, int minVal, int maxVal) {
             std::cout << "[Error] Input must be between " << minVal << " and " << maxVal << ". Please try again.\n";
         } else {
             if (std::cin.eof()) {
-                // If EOF is reached, exit gracefully rather than infinite loop
+                
                 return maxVal;
             }
             std::cin.clear();
@@ -52,9 +50,7 @@ std::string getMultilineInput(const std::string& prompt) {
     return fullText;
 }
 
-// ============================================================================
-// Submenu Handlers
-// ============================================================================
+
 
 void handleSearchSubmenu(MiniGit& git) {
     std::cout << "\n--- Search Version History ---\n";
@@ -114,9 +110,7 @@ void handleSortSubmenu(MiniGit& git) {
     }
 }
 
-// ============================================================================
-// Main Application Loop
-// ============================================================================
+
 
 int main() {
     MiniGit git;
@@ -149,13 +143,13 @@ int main() {
         int choice = getValidatedInteger("Enter your choice (1-14): ", 1, 14);
 
         switch (choice) {
-            case 1: { // 1. Create New File
+            case 1: { 
                 std::string filename = getLineInput("Enter new filename (e.g., test.txt): ");
                 git.createNewFile(filename);
                 break;
             }
 
-            case 2: { // 2. Edit Existing File
+            case 2: { 
                 std::string filename = getLineInput("Enter filename to edit: ");
                 std::cout << "Select edit mode:\n  1. Append content\n  2. Replace content\n";
                 int mode = getValidatedInteger("Choose mode (1-2): ", 1, 2);
@@ -164,30 +158,30 @@ int main() {
                 break;
             }
 
-            case 3: { // 3. View File Content
+            case 3: { 
                 std::string filename = getLineInput("Enter filename to view: ");
                 git.viewFileContent(filename);
                 break;
             }
 
-            case 4: { // 4. Save New Version
+            case 4: { 
                 std::string filename = getLineInput("Enter filename to commit as a new version: ");
                 git.saveNewVersion(filename);
                 break;
             }
 
-            case 5: { // 5. View Version History
+            case 5: { 
                 std::string filename = getLineInput("Enter filename to filter history (or press Enter for all): ");
                 git.viewVersionHistory(filename);
                 break;
             }
 
-            case 6: { // 6. Search Version History
+            case 6: { 
                 handleSearchSubmenu(git);
                 break;
             }
 
-            case 7: { // 7. Compare Two Versions
+            case 7: { 
                 std::cout << "Enter Version IDs to compare:\n";
                 int id1 = getValidatedInteger("First Version ID: ", 1, 100000);
                 int id2 = getValidatedInteger("Second Version ID: ", 1, 100000);
@@ -195,39 +189,39 @@ int main() {
                 break;
             }
 
-            case 8: { // 8. Restore Previous Version
+            case 8: { 
                 int id = getValidatedInteger("Enter Version ID to restore: ", 1, 100000);
                 std::string target = getLineInput("Enter destination filename to overwrite (e.g., main.cpp): ");
                 git.restorePreviousVersion(id, target);
                 break;
             }
 
-            case 9: { // 9. Undo
+            case 9: { 
                 git.undo();
                 break;
             }
 
-            case 10: { // 10. Redo
+            case 10: { 
                 git.redo();
                 break;
             }
 
-            case 11: { // 11. Sort Versions
+            case 11: { 
                 handleSortSubmenu(git);
                 break;
             }
 
-            case 12: { // 12. Save Project Data
+            case 12: { 
                 git.saveProjectData();
                 break;
             }
 
-            case 13: { // 13. Load Project Data
+            case 13: { 
                 git.loadProjectData();
                 break;
             }
 
-            case 14: { // 14. Exit
+            case 14: { 
                 std::cout << "\nThank you for using Mini Git. Goodbye!\n";
                 running = false;
                 break;

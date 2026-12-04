@@ -5,9 +5,7 @@
 #include <algorithm>
 #include <iomanip>
 
-// ============================================================================
-// DiffLine Implementation
-// ============================================================================
+
 
 DiffLine::DiffLine(char op, const std::string& lineText, int lineV1, int lineV2)
     : operation(op), text(lineText), lineNumberV1(lineV1), lineNumberV2(lineV2) {}
@@ -28,21 +26,18 @@ int DiffLine::getLineNumberV2() const {
     return lineNumberV2;
 }
 
-// ============================================================================
-// Compare Implementation
-// ============================================================================
+
 
 Compare::Compare() {}
 
 Compare::~Compare() {}
 
-// Helper: Splits a multi-line string into individual lines
 std::vector<std::string> Compare::splitLines(const std::string& text) const {
     std::vector<std::string> lines;
     std::stringstream ss(text);
     std::string line;
     while (std::getline(ss, line)) {
-        // Strip carriage returns if present (Windows line endings \r\n)
+
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }
@@ -59,7 +54,6 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
     std::cout << "============================================================\n";
     std::cout << " Comparing: [" << label1 << "] vs [" << label2 << "]\n";
 
-    // 1. Check whether they are completely identical
     if (content1 == content2) {
         std::cout << " Status   : IDENTICAL\n";
         std::cout << " Result   : Both versions are completely identical (No differences).\n";
@@ -75,7 +69,7 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
     int n = static_cast<int>(lines1.size());
     int m = static_cast<int>(lines2.size());
 
-    // 2. Build LCS Dynamic Programming table
+
     std::vector<std::vector<int>> dp(n + 1, std::vector<int>(m + 1, 0));
     for (int i = 1; i <= n; ++i) {
         for (int j = 1; j <= m; ++j) {
@@ -87,7 +81,7 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         }
     }
 
-    // 3. Backtrack from dp[n][m] to reconstruct line additions and removals
+    
     std::vector<DiffLine> diff;
     int i = n, j = m;
     while (i > 0 || j > 0) {
@@ -105,7 +99,7 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
     }
     std::reverse(diff.begin(), diff.end());
 
-    // 4. Calculate metrics
+  
     int addedCount = 0;
     int removedCount = 0;
     int unchangedCount = 0;
@@ -116,7 +110,6 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         else unchangedCount++;
     }
 
-    // 5. Display detailed line-by-line diff
     std::cout << "\n[Line-by-Line Changes]:\n";
     std::cout << " Legend: [ ] Unchanged | [+] Added in Version 2 | [-] Removed from Version 1\n";
     std::cout << "------------------------------------------------------------\n";
@@ -131,7 +124,7 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         }
     }
 
-    // 6. Display clear summary
+
     std::cout << "------------------------------------------------------------\n";
     std::cout << "Summary:\n";
     std::cout << "  Total lines in " << label1 << " : " << n << "\n";

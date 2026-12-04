@@ -4,7 +4,7 @@
 #include <sstream>
 #include <vector>
 
-// Helper: Sanitize path string for safe snapshot filename in storage/versions/
+
 static std::string sanitizeForSnapshot(const std::string& path) {
     std::string safe = path;
     for (char& ch : safe) {
@@ -23,9 +23,7 @@ MiniGit::MiniGit() {
 
 MiniGit::~MiniGit() {}
 
-// ============================================================================
-// Auto-Load on Startup
-// ============================================================================
+
 void MiniGit::autoLoadStartup() {
     if (fileManager.fileExists(historyFile)) {
         std::cout << "[Storage] Found existing repository data in 'storage/'. Auto-loading...\n";
@@ -35,12 +33,12 @@ void MiniGit::autoLoadStartup() {
     }
 }
 
-// 1. Create New File
+
 bool MiniGit::createNewFile(const std::string& filename) {
     return fileManager.createFile(filename);
 }
 
-// 2. Edit Existing File
+
 bool MiniGit::editExistingFile(const std::string& filename, const std::string& newContent, bool appendMode) {
     if (!fileManager.fileExists(filename)) {
         std::cerr << "[Error] Cannot edit: File '" << filename << "' does not exist.\n";
@@ -56,12 +54,12 @@ bool MiniGit::editExistingFile(const std::string& filename, const std::string& n
     return fileManager.editFile(filename, newContent, appendMode);
 }
 
-// 3. View File Content
+
 void MiniGit::viewFileContent(const std::string& filename) const {
     fileManager.readAndDisplayFile(filename);
 }
 
-// 4. Save New Version
+
 bool MiniGit::saveNewVersion(const std::string& filename) {
     if (!fileManager.fileExists(filename)) {
         std::cerr << "[Error] Cannot commit version: File '" << filename << "' does not exist.\n";
@@ -76,7 +74,7 @@ bool MiniGit::saveNewVersion(const std::string& filename) {
 
     Version* v = history.addVersion(filename, content);
     if (v != nullptr) {
-        // Automatically save an isolated snapshot file in storage/versions/
+        
         std::string snapshotPath = versionsDir + "/v" + std::to_string(v->getVersionId()) + "_" + sanitizeForSnapshot(filename) + ".txt";
         fileManager.saveFile(snapshotPath, content);
 
@@ -88,7 +86,7 @@ bool MiniGit::saveNewVersion(const std::string& filename) {
     return false;
 }
 
-// 5. View Version History
+
 void MiniGit::viewVersionHistory(const std::string& filename) const {
     if (filename.empty()) {
         history.displayAllVersions();
@@ -97,7 +95,7 @@ void MiniGit::viewVersionHistory(const std::string& filename) const {
     }
 }
 
-// 6. Search Operations
+
 void MiniGit::searchById(int id) const {
     Version* v = searchEngine.searchById(history, id);
     if (v != nullptr) {
@@ -134,7 +132,7 @@ void MiniGit::searchByKeyword(const std::string& keyword) const {
     }
 }
 
-// 7. Compare Two Versions
+
 void MiniGit::compareTwoVersions(int id1, int id2) const {
     if (history.getTotalVersions() < 2) {
         std::cout << "[Notice] At least 2 versions are required to run comparison.\n";
@@ -143,7 +141,7 @@ void MiniGit::compareTwoVersions(int id1, int id2) const {
     comparator.compareFileVersions(history, id1, id2);
 }
 
-// 8. Restore Previous Version
+
 bool MiniGit::restorePreviousVersion(int id, const std::string& targetFilename) {
     Version* v = history.searchVersionById(id);
     if (v == nullptr) {
@@ -160,17 +158,17 @@ bool MiniGit::restorePreviousVersion(int id, const std::string& targetFilename) 
     return history.restoreVersion(id, targetFilename, fileManager);
 }
 
-// 9. Undo
+
 void MiniGit::undo() {
     undoRedo.undo(fileManager);
 }
 
-// 10. Redo
+
 void MiniGit::redo() {
     undoRedo.redo(fileManager);
 }
 
-// 11. Sorting
+
 void MiniGit::sortVersionsById(bool ascending) {
     searchEngine.sortById(history, ascending);
     std::cout << "[Success] Version History sorted by ID ("
@@ -185,14 +183,12 @@ void MiniGit::sortVersionsByTimestamp(bool ascending) {
     history.displayAllVersions();
 }
 
-// ============================================================================
-// 12. Permanent Storage: Save Project Data (With Atomic Protection)
-// ============================================================================
+
 bool MiniGit::saveProjectData() {
     fileManager.createDirectory(storageDir);
     fileManager.createDirectory(versionsDir);
 
-    // Part A: Save Version History Linked List & Snapshots using Atomic Temp File
+    
     std::string historyTmp = historyFile + ".tmp";
     std::ofstream historyOut(historyTmp, std::ios::out | std::ios::trunc);
     if (!historyOut.is_open()) {
@@ -208,7 +204,7 @@ bool MiniGit::saveProjectData() {
         historyOut << "FILE:" << current->getFilename() << "\n";
         historyOut << "TIMESTAMP:" << current->getTimestamp() << "\n";
 
-        // Save isolated snapshot file
+  
         std::string snapshotFile = versionsDir + "/v" + std::to_string(current->getVersionId())
                                  + "_" + sanitizeForSnapshot(current->getFilename()) + ".txt";
         fileManager.saveFile(snapshotFile, current->getContent());
@@ -229,11 +225,11 @@ bool MiniGit::saveProjectData() {
     historyOut.flush();
     historyOut.close();
 
-    // Atomic replacement: only replace original file when write succeeded completely
+    
     std::remove(historyFile.c_str());
     std::rename(historyTmp.c_str(), historyFile.c_str());
 
-    // Part B: Save Metadata Atomically
+
     std::string metaTmp = metadataFile + ".tmp";
     std::ofstream metaOut(metaTmp, std::ios::out | std::ios::trunc);
     if (metaOut.is_open()) {
@@ -244,11 +240,11 @@ bool MiniGit::saveProjectData() {
         std::rename(metaTmp.c_str(), metadataFile.c_str());
     }
 
-    // Part C: Save Undo & Redo Stacks Atomically
+  
     std::string urTmp = undoRedoFile + ".tmp";
     std::ofstream urOut(urTmp, std::ios::out | std::ios::trunc);
     if (urOut.is_open()) {
-        // Save Undo Stack
+     
         urOut << "[UNDO_STACK]\n";
         StackNode* uNode = undoRedo.getUndoStack().getTop();
         while (uNode != nullptr) {
@@ -265,7 +261,7 @@ bool MiniGit::saveProjectData() {
         }
         urOut << "[END_UNDO_STACK]\n";
 
-        // Save Redo Stack
+      
         urOut << "[REDO_STACK]\n";
         StackNode* rNode = undoRedo.getRedoStack().getTop();
         while (rNode != nullptr) {
@@ -295,9 +291,7 @@ bool MiniGit::saveProjectData() {
     return true;
 }
 
-// ============================================================================
-// 13. Permanent Storage: Load Project Data (With Safe Corruption Handling)
-// ============================================================================
+
 bool MiniGit::loadProjectData() {
     if (!fileManager.fileExists(historyFile)) {
         std::cerr << "[Notice] No existing storage found at '" << historyFile << "'.\n";
@@ -310,47 +304,47 @@ bool MiniGit::loadProjectData() {
         return false;
     }
 
-    // Clear active memory before reconstruction
+    
     history.clear();
     undoRedo.clearAll();
 
     std::string line;
     int loadedVersions = 0;
 
-    // Parse Version History with safe corruption handling
+    
     while (std::getline(historyIn, line)) {
         if (line == "===VERSION_RECORD===") {
             int id = -1;
             std::string filename, timestamp, content;
 
             try {
-                // Read ID
+               
                 if (std::getline(historyIn, line) && line.rfind("ID:", 0) == 0) {
                     id = std::stoi(line.substr(3));
                 }
-                // Read FILE
+              
                 if (std::getline(historyIn, line) && line.rfind("FILE:", 0) == 0) {
                     filename = line.substr(5);
                 }
-                // Read TIMESTAMP
+              
                 if (std::getline(historyIn, line) && line.rfind("TIMESTAMP:", 0) == 0) {
                     timestamp = line.substr(10);
                 }
-                // Skip SNAPSHOT line if present
+                
                 std::streampos pos = historyIn.tellg();
                 if (std::getline(historyIn, line)) {
                     if (line.rfind("SNAPSHOT:", 0) != 0) {
-                        historyIn.seekg(pos); // Rewind if not snapshot line
+                        historyIn.seekg(pos); 
                     }
                 }
-                // Read CONTENT block
+                
                 if (std::getline(historyIn, line) && line == "---CONTENT_START---") {
                     while (std::getline(historyIn, line) && line != "---CONTENT_END---") {
                         content += line + "\n";
                     }
                 }
 
-                // Verify valid record structure
+                
                 if (id != -1 && !filename.empty()) {
                     history.addVersionExplicit(id, filename, content, timestamp);
                     loadedVersions++;
@@ -364,7 +358,7 @@ bool MiniGit::loadProjectData() {
     }
     historyIn.close();
 
-    // Reconstruct Undo & Redo Stacks (if present)
+   
     if (fileManager.fileExists(undoRedoFile)) {
         std::ifstream urIn(undoRedoFile, std::ios::in);
         if (urIn.is_open()) {

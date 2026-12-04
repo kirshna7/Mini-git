@@ -10,9 +10,7 @@ FileManager::FileManager() {}
 
 FileManager::~FileManager() {}
 
-// ============================================================================
-// Private Helper Functions
-// ============================================================================
+
 
 bool FileManager::isValidFilename(const std::string& filename) const {
     if (filename.empty()) {
@@ -20,7 +18,7 @@ bool FileManager::isValidFilename(const std::string& filename) const {
         return false;
     }
 
-    // Check if filename contains only whitespace
+   
     bool hasNonSpace = false;
     for (char ch : filename) {
         if (!std::isspace(static_cast<unsigned char>(ch))) {
@@ -33,7 +31,7 @@ bool FileManager::isValidFilename(const std::string& filename) const {
         return false;
     }
 
-    // Check for illegal filename/path characters across Windows and macOS
+    
     const std::string invalidChars = "<>:\"|?*";
     for (char ch : filename) {
         if (invalidChars.find(ch) != std::string::npos) {
@@ -43,7 +41,7 @@ bool FileManager::isValidFilename(const std::string& filename) const {
         }
     }
 
-    // Prevent relative path traversal sequences
+    
     if (filename == "." || filename == ".." || filename.find("../") != std::string::npos || filename.find("..\\") != std::string::npos) {
         std::cerr << "[Error] Invalid path traversal in filename.\n";
         return false;
@@ -56,16 +54,13 @@ bool FileManager::askConfirmation(const std::string& message) const {
     std::cout << message << " (y/n): ";
     char choice;
     std::cin >> choice;
-    // Clear residual characters from standard input stream
+    
     std::cin.ignore(10000, '\n');
     return (choice == 'y' || choice == 'Y');
 }
 
-// ============================================================================
-// Core FileManager Operations
-// ============================================================================
 
-// Operation 5: Check whether a file exists
+
 bool FileManager::fileExists(const std::string& filename) const {
     if (filename.empty()) {
         return false;
@@ -74,13 +69,13 @@ bool FileManager::fileExists(const std::string& filename) const {
     return testStream.good();
 }
 
-// Operation 1: Create a new text file
+
 bool FileManager::createFile(const std::string& filename) {
     if (!isValidFilename(filename)) {
         return false;
     }
 
-    // Protection: Never overwrite an existing file without confirmation
+    
     if (fileExists(filename)) {
         std::cout << "[Warning] File '" << filename << "' already exists.\n";
         if (!askConfirmation("Do you want to overwrite it with an empty file?")) {
@@ -89,14 +84,14 @@ bool FileManager::createFile(const std::string& filename) {
         }
     }
 
-    // Create file using std::ofstream
+    
     std::ofstream outFile(filename, std::ios::out | std::ios::trunc);
     if (!outFile.is_open()) {
         std::cerr << "[Error] Failed to create file '" << filename << "'. Please check folder permissions.\n";
         return false;
     }
 
-    // Ensure contents are committed to disk
+    
     outFile.flush();
     outFile.close();
 
@@ -104,13 +99,13 @@ bool FileManager::createFile(const std::string& filename) {
     return true;
 }
 
-// Operation 2: Write content into a file
+
 bool FileManager::writeFile(const std::string& filename, const std::string& content) {
     if (!isValidFilename(filename)) {
         return false;
     }
 
-    // Protection: Confirm before overwriting existing content
+    
     if (fileExists(filename)) {
         std::cout << "[Warning] File '" << filename << "' already exists.\n";
         if (!askConfirmation("Do you want to overwrite its contents?")) {
@@ -132,7 +127,7 @@ bool FileManager::writeFile(const std::string& filename, const std::string& cont
         return false;
     }
 
-    // Operation 6: Flush buffer to guarantee permanent storage on disk
+    
     outFile.flush();
     outFile.close();
 
@@ -140,13 +135,13 @@ bool FileManager::writeFile(const std::string& filename, const std::string& cont
     return true;
 }
 
-// Operation 3: Read and display file content
+
 bool FileManager::readAndDisplayFile(const std::string& filename) const {
     if (!isValidFilename(filename)) {
         return false;
     }
 
-    // Handle missing file
+    
     if (!fileExists(filename)) {
         std::cerr << "[Error] Cannot read file '" << filename << "'. File does not exist.\n";
         return false;
@@ -158,7 +153,7 @@ bool FileManager::readAndDisplayFile(const std::string& filename) const {
         return false;
     }
 
-    // Handle empty file
+    
     if (inFile.peek() == std::ifstream::traits_type::eof()) {
         std::cout << "[Notice] File '" << filename << "' is empty (0 bytes).\n";
         inFile.close();
@@ -177,20 +172,20 @@ bool FileManager::readAndDisplayFile(const std::string& filename) const {
     return true;
 }
 
-// Operation 4: Edit existing file content using fstream
+
 bool FileManager::editFile(const std::string& filename, const std::string& newContent, bool appendMode) {
     if (!isValidFilename(filename)) {
         return false;
     }
 
-    // Handle missing file
+    
     if (!fileExists(filename)) {
         std::cerr << "[Error] Cannot edit '" << filename << "'. File does not exist.\n";
         return false;
     }
 
     if (appendMode) {
-        // Use fstream in append mode (std::ios::in | std::ios::out | std::ios::app)
+        
         std::fstream fileStream(filename, std::ios::in | std::ios::out | std::ios::app);
         if (!fileStream.is_open()) {
             std::cerr << "[Error] Failed to open '" << filename << "' for appending.\n";
@@ -232,7 +227,7 @@ bool FileManager::editFile(const std::string& filename, const std::string& newCo
     }
 }
 
-// Operation 6: Save file content permanently (convenience method)
+
 bool FileManager::saveFile(const std::string& filename, const std::string& content) {
     if (!isValidFilename(filename)) {
         return false;
@@ -245,16 +240,14 @@ bool FileManager::saveFile(const std::string& filename, const std::string& conte
     }
 
     outFile << content;
-    outFile.flush();  // Explicit flush commits to persistent storage
+    outFile.flush();  
     outFile.close();
 
     std::cout << "[Success] File '" << filename << "' permanently saved.\n";
     return true;
 }
 
-// ============================================================================
-// Utility Methods (for commit snapshots & directory management)
-// ============================================================================
+
 
 bool FileManager::readFile(const std::string& filename, std::string& outContent) const {
     outContent.clear();
@@ -282,7 +275,7 @@ bool FileManager::copyFile(const std::string& source, const std::string& destina
         return false;
     }
 
-    // Use binary mode for robust cross-platform copying
+    
     std::ifstream srcFile(source, std::ios::in | std::ios::binary);
     if (!srcFile.is_open()) {
         std::cerr << "[Error] Could not open source file '" << source << "'.\n";
@@ -296,7 +289,7 @@ bool FileManager::copyFile(const std::string& source, const std::string& destina
         return false;
     }
 
-    // Stream buffer copy
+    
     destFile << srcFile.rdbuf();
 
     srcFile.close();

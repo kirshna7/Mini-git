@@ -1,9 +1,7 @@
 #include "UndoRedo.h"
 #include <iostream>
 
-// ============================================================================
-// StackNode Implementation
-// ============================================================================
+
 
 StackNode::StackNode(const std::string& fname, const std::string& fileContent, const std::string& desc)
     : filename(fname), content(fileContent), description(desc), next(nullptr) {}
@@ -30,9 +28,7 @@ void StackNode::setNext(StackNode* nextNode) {
     next = nextNode;
 }
 
-// ============================================================================
-// ActionStack Implementation (Custom LIFO Linked List Stack)
-// ============================================================================
+
 
 ActionStack::ActionStack() : topNode(nullptr), stackSize(0) {}
 
@@ -110,9 +106,6 @@ void ActionStack::displayStack(const std::string& stackName) const {
     }
 }
 
-// ============================================================================
-// UndoRedoManager Implementation
-// ============================================================================
 
 UndoRedoManager::UndoRedoManager() {}
 

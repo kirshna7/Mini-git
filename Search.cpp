@@ -5,11 +5,8 @@ Search::Search() {}
 
 Search::~Search() {}
 
-// ============================================================================
-// Searching Operations (Linear Search: O(N))
-// ============================================================================
 
-// 1. Search for a specific Version by ID
+
 Version* Search::searchById(const VersionHistory& history, int versionId) const {
     Version* current = history.getHead();
     while (current != nullptr) {
@@ -21,7 +18,7 @@ Version* Search::searchById(const VersionHistory& history, int versionId) const 
     return nullptr;
 }
 
-// 2. Search for all versions matching a filename
+
 std::vector<Version*> Search::searchByFilename(const VersionHistory& history, const std::string& filename) const {
     std::vector<Version*> matches;
     Version* current = history.getHead();
@@ -34,7 +31,7 @@ std::vector<Version*> Search::searchByFilename(const VersionHistory& history, co
     return matches;
 }
 
-// 3. Search for versions containing a keyword in their content
+
 std::vector<Version*> Search::searchByKeyword(const VersionHistory& history, const std::string& keyword) const {
     std::vector<Version*> matches;
     if (keyword.empty()) {
@@ -51,14 +48,10 @@ std::vector<Version*> Search::searchByKeyword(const VersionHistory& history, con
     return matches;
 }
 
-// ============================================================================
-// Sorting Operations (Bubble Sort on Singly Linked List: O(N^2))
-// ============================================================================
 
-// 1. Sort versions by Version ID in-place
 void Search::sortById(VersionHistory& history, bool ascending) const {
     if (history.getHead() == nullptr || history.getHead()->getNext() == nullptr) {
-        return; // 0 or 1 elements are already sorted
+        return; 
     }
 
     bool swapped;
@@ -74,7 +67,7 @@ void Search::sortById(VersionHistory& history, bool ascending) const {
             }
 
             if (shouldSwap) {
-                // Swap payload data without mutating next pointers
+                
                 current->swapData(current->getNext());
                 swapped = true;
             }
@@ -83,7 +76,7 @@ void Search::sortById(VersionHistory& history, bool ascending) const {
     } while (swapped);
 }
 
-// 2. Sort versions by Timestamp in-place
+
 void Search::sortByTimestamp(VersionHistory& history, bool ascending) const {
     if (history.getHead() == nullptr || history.getHead()->getNext() == nullptr) {
         return;
@@ -110,14 +103,14 @@ void Search::sortByTimestamp(VersionHistory& history, bool ascending) const {
     } while (swapped);
 }
 
-// 3. Display sorted versions without modifying original linked list order
+
 void Search::displaySorted(const VersionHistory& history, const std::string& criteria, bool ascending) const {
     if (history.getHead() == nullptr) {
         std::cout << "[Notice] History is empty. Nothing to display.\n";
         return;
     }
 
-    // Collect pointers to all nodes
+    
     std::vector<Version*> list;
     Version* current = history.getHead();
     while (current != nullptr) {
@@ -125,7 +118,7 @@ void Search::displaySorted(const VersionHistory& history, const std::string& cri
         current = current->getNext();
     }
 
-    // Manual Bubble Sort on pointer list (No std::sort used!)
+    
     int n = static_cast<int>(list.size());
     for (int i = 0; i < n - 1; ++i) {
         for (int j = 0; j < n - i - 1; ++j) {
@@ -133,7 +126,7 @@ void Search::displaySorted(const VersionHistory& history, const std::string& cri
             if (criteria == "id") {
                 shouldSwap = ascending ? (list[j]->getVersionId() > list[j + 1]->getVersionId())
                                        : (list[j]->getVersionId() < list[j + 1]->getVersionId());
-            } else { // criteria == "time"
+            } else { 
                 shouldSwap = ascending ? (list[j]->getTimestamp() > list[j + 1]->getTimestamp())
                                        : (list[j]->getTimestamp() < list[j + 1]->getTimestamp());
             }
@@ -146,7 +139,7 @@ void Search::displaySorted(const VersionHistory& history, const std::string& cri
         }
     }
 
-    // Display formatted sorted view
+    
     std::cout << "\n==================================================\n";
     std::cout << "  SORTED VERSIONS (" << (criteria == "id" ? "By ID" : "By Timestamp")
               << " - " << (ascending ? "ASCENDING" : "DESCENDING") << ")\n";
