@@ -15,7 +15,27 @@ static std::string sanitizeForSnapshot(const std::string& path) {
     return safe;
 }
 
-MiniGit::MiniGit() {
+MiniGit::MiniGit()
+    : storageDir("storage"),
+      versionsDir("storage/versions"),
+      historyFile("storage/version_history.txt"),
+      undoRedoFile("storage/undo_redo_state.txt"),
+      metadataFile("storage/metadata.txt") {
+    fileManager.createDirectory(storageDir);
+    fileManager.createDirectory(versionsDir);
+    autoLoadStartup();
+}
+
+MiniGit::MiniGit(const std::string& workspaceRoot, const std::string& storageRoot)
+    : storageDir(storageRoot),
+      versionsDir(storageRoot + "/versions"),
+      historyFile(storageRoot + "/version_history.txt"),
+      undoRedoFile(storageRoot + "/undo_redo_state.txt"),
+      metadataFile(storageRoot + "/metadata.txt") {
+    if (!workspaceRoot.empty()) {
+        fileManager.setWorkspaceRoot(workspaceRoot);
+        fileManager.createDirectory(workspaceRoot);
+    }
     fileManager.createDirectory(storageDir);
     fileManager.createDirectory(versionsDir);
     autoLoadStartup();
@@ -26,32 +46,74 @@ MiniGit::~MiniGit() {}
 
 void MiniGit::autoLoadStartup() {
     if (fileManager.fileExists(historyFile)) {
-        std::cout << "[Storage] Found existing repository data in 'storage/'. Auto-loading...\n";
+        std::cout << "[Storage] Found existing repository data in '" << storageDir << "/'. Auto-loading...\n";
         loadProjectData();
     } else {
-        std::cout << "[Storage] Initialized new repository storage in 'storage/'.\n";
+        std::cout << "[Storage] Initialized new repository storage in '" << storageDir << "/'.\n";
     }
 }
 
 
-bool MiniGit::createNewFile(const std::string& filename) {
-    return fileManager.createFile(filename);
+bool MiniGit::createNewFile(const std::string& filename, bool forceOverwrite) {
+    if (fileManager.getWorkspaceRoot().empty()) {
+        return fileManager.createFile(filename, forceOverwrite);
+    }
+    std::string err;
+    return fileManager.createWorkspaceFile(filename, forceOverwrite, err);
+}
+
+bool MiniGit::createNewFileWithError(const std::string& filename, bool forceOverwrite, std::string& outError) {
+    return fileManager.createWorkspaceFile(filename, forceOverwrite, outError);
 }
 
 
-bool MiniGit::editExistingFile(const std::string& filename, const std::string& newContent, bool appendMode) {
-    if (!fileManager.fileExists(filename)) {
-        std::cerr << "[Error] Cannot edit: File '" << filename << "' does not exist.\n";
+bool MiniGit::editExistingFile(const std::string& filename, const std::string& newContent, bool appendMode, bool forceOverwrite) {
+    if (fileManager.getWorkspaceRoot().empty()) {
+        if (!fileManager.fileExists(filename)) {
+            std::cerr << "[Error] Cannot edit: File '" << filename << "' does not exist.\n";
+            return false;
+        }
+
+        std::string currentContent;
+        fileManager.readFile(filename, currentContent);
+
+        std::string desc = appendMode ? "Appended text" : "Replaced content";
+        undoRedo.recordEdit(filename, currentContent, desc);
+
+        return fileManager.editFile(filename, newContent, appendMode, forceOverwrite);
+    }
+
+    std::string err;
+    return editExistingFileWithError(filename, newContent, appendMode, forceOverwrite, err);
+}
+
+bool MiniGit::editExistingFileWithError(const std::string& filename, const std::string& newContent, bool appendMode, bool forceOverwrite, std::string& outError) {
+    if (!fileManager.validateWorkspacePath(filename, outError)) {
+        return false;
+    }
+    if (!fileManager.workspaceFileExists(filename)) {
+        outError = "Cannot edit: File '" + filename + "' does not exist.";
         return false;
     }
 
     std::string currentContent;
-    fileManager.readFile(filename, currentContent);
+    fileManager.readWorkspaceFile(filename, currentContent);
+
+    if (!fileManager.editWorkspaceFile(filename, newContent, appendMode, forceOverwrite, outError)) {
+        return false;
+    }
 
     std::string desc = appendMode ? "Appended text" : "Replaced content";
     undoRedo.recordEdit(filename, currentContent, desc);
+    return true;
+}
 
-    return fileManager.editFile(filename, newContent, appendMode);
+bool MiniGit::deleteWorkspaceFile(const std::string& filename, std::string& outError) {
+    return fileManager.deleteWorkspaceFile(filename, outError);
+}
+
+std::vector<std::string> MiniGit::listWorkspaceFiles() const {
+    return fileManager.listWorkspaceFiles();
 }
 
 
@@ -61,29 +123,70 @@ void MiniGit::viewFileContent(const std::string& filename) const {
 
 
 bool MiniGit::saveNewVersion(const std::string& filename) {
-    if (!fileManager.fileExists(filename)) {
-        std::cerr << "[Error] Cannot commit version: File '" << filename << "' does not exist.\n";
-        return false;
+    std::string err;
+    return saveNewVersionResult(filename, err) != nullptr;
+}
+
+Version* MiniGit::saveNewVersionResult(const std::string& filename, std::string& outError) {
+    if (fileManager.getWorkspaceRoot().empty()) {
+        if (!fileManager.fileExists(filename)) {
+            outError = "Cannot commit version: File '" + filename + "' does not exist.";
+            std::cerr << "[Error] " << outError << "\n";
+            return nullptr;
+        }
+        std::string content;
+        if (!fileManager.readFile(filename, content)) {
+            outError = "Failed to read content from '" + filename + "'.";
+            std::cerr << "[Error] " << outError << "\n";
+            return nullptr;
+        }
+        Version* latestForFile = history.getLatestVersionOfFile(filename);
+        if (latestForFile != nullptr && latestForFile->getContent() == content) {
+            outError = "No changes to commit.";
+            std::cout << "[Notice] No changes to commit for '" << filename << "'.\n";
+            return nullptr;
+        }
+        Version* v = history.addVersion(filename, content);
+        if (v != nullptr) {
+            std::string snapshotPath = versionsDir + "/v" + std::to_string(v->getVersionId()) + "_" + sanitizeForSnapshot(filename) + ".txt";
+            fileManager.saveFile(snapshotPath, content);
+            std::cout << "[Success] Committed Version " << v->getVersionId()
+                      << " of '" << filename << "' to Version History.\n";
+            std::cout << "[Storage] Snapshot stored in '" << snapshotPath << "'.\n";
+            return v;
+        }
+        outError = "Failed to add version to history.";
+        return nullptr;
+    }
+
+    if (!fileManager.validateWorkspacePath(filename, outError)) {
+        return nullptr;
+    }
+    if (!fileManager.workspaceFileExists(filename)) {
+        outError = "Cannot commit version: File '" + filename + "' does not exist.";
+        return nullptr;
     }
 
     std::string content;
-    if (!fileManager.readFile(filename, content)) {
-        std::cerr << "[Error] Failed to read content from '" << filename << "'.\n";
-        return false;
+    if (!fileManager.readWorkspaceFile(filename, content)) {
+        outError = "Failed to read content from '" + filename + "'.";
+        return nullptr;
+    }
+
+    Version* latestForFile = history.getLatestVersionOfFile(filename);
+    if (latestForFile != nullptr && latestForFile->getContent() == content) {
+        outError = "No changes to commit.";
+        return nullptr;
     }
 
     Version* v = history.addVersion(filename, content);
     if (v != nullptr) {
-        
         std::string snapshotPath = versionsDir + "/v" + std::to_string(v->getVersionId()) + "_" + sanitizeForSnapshot(filename) + ".txt";
         fileManager.saveFile(snapshotPath, content);
-
-        std::cout << "[Success] Committed Version " << v->getVersionId()
-                  << " of '" << filename << "' to Version History.\n";
-        std::cout << "[Storage] Snapshot stored in '" << snapshotPath << "'.\n";
-        return true;
+        return v;
     }
-    return false;
+    outError = "Failed to add version to history.";
+    return nullptr;
 }
 
 
@@ -143,29 +246,75 @@ void MiniGit::compareTwoVersions(int id1, int id2) const {
 
 
 bool MiniGit::restorePreviousVersion(int id, const std::string& targetFilename) {
-    Version* v = history.searchVersionById(id);
-    if (v == nullptr) {
-        std::cerr << "[Error] Cannot restore: Version " << id << " does not exist.\n";
+    std::string err;
+    return restorePreviousVersionWithError(id, targetFilename, err);
+}
+
+bool MiniGit::restorePreviousVersionWithError(int id, const std::string& targetFilename, std::string& outError) {
+    if (!fileManager.getWorkspaceRoot().empty() && !fileManager.validateWorkspacePath(targetFilename, outError)) {
         return false;
     }
 
-    if (fileManager.fileExists(targetFilename)) {
+    Version* v = history.searchVersionById(id);
+    if (v == nullptr) {
+        outError = "Cannot restore: Version " + std::to_string(id) + " does not exist.";
+        std::cerr << "[Error] " << outError << "\n";
+        return false;
+    }
+
+    if (fileManager.workspaceFileExists(targetFilename)) {
         std::string currentDisk;
-        fileManager.readFile(targetFilename, currentDisk);
+        fileManager.readWorkspaceFile(targetFilename, currentDisk);
         undoRedo.recordEdit(targetFilename, currentDisk, "Before restore of Version " + std::to_string(id));
     }
 
-    return history.restoreVersion(id, targetFilename, fileManager);
+    if (!history.restoreVersion(id, targetFilename, fileManager)) {
+        outError = "Failed to restore version " + std::to_string(id) + " to '" + targetFilename + "'.";
+        return false;
+    }
+    return true;
+}
+
+bool MiniGit::deleteVersion(int id, std::string& outError) {
+    Version* v = history.searchVersionById(id);
+    if (v == nullptr) {
+        outError = "Version " + std::to_string(id) + " does not exist.";
+        return false;
+    }
+
+    Version* latestForFile = history.getLatestVersionOfFile(v->getFilename());
+    if (latestForFile != nullptr && latestForFile->getVersionId() == id) {
+        outError = "Cannot delete the currently active/latest version of '" + v->getFilename() + "'.";
+        return false;
+    }
+
+    std::string snapshotPath = versionsDir + "/v" + std::to_string(v->getVersionId()) + "_" + sanitizeForSnapshot(v->getFilename()) + ".txt";
+    if (!fileManager.fileExists(snapshotPath)) {
+        outError = "Snapshot file '" + snapshotPath + "' is missing from storage.";
+        return false;
+    }
+
+    if (!fileManager.deleteFile(snapshotPath)) {
+        outError = "Failed to delete snapshot file '" + snapshotPath + "'.";
+        return false;
+    }
+
+    if (!history.deleteVersion(id)) {
+        outError = "Failed to delete version " + std::to_string(id) + " from history.";
+        return false;
+    }
+
+    return true;
 }
 
 
-void MiniGit::undo() {
-    undoRedo.undo(fileManager);
+bool MiniGit::undo() {
+    return undoRedo.undo(fileManager);
 }
 
 
-void MiniGit::redo() {
-    undoRedo.redo(fileManager);
+bool MiniGit::redo() {
+    return undoRedo.redo(fileManager);
 }
 
 
@@ -188,7 +337,6 @@ bool MiniGit::saveProjectData() {
     fileManager.createDirectory(storageDir);
     fileManager.createDirectory(versionsDir);
 
-    
     std::string historyTmp = historyFile + ".tmp";
     std::ofstream historyOut(historyTmp, std::ios::out | std::ios::trunc);
     if (!historyOut.is_open()) {
@@ -204,7 +352,6 @@ bool MiniGit::saveProjectData() {
         historyOut << "FILE:" << current->getFilename() << "\n";
         historyOut << "TIMESTAMP:" << current->getTimestamp() << "\n";
 
-  
         std::string snapshotFile = versionsDir + "/v" + std::to_string(current->getVersionId())
                                  + "_" + sanitizeForSnapshot(current->getFilename()) + ".txt";
         fileManager.saveFile(snapshotFile, current->getContent());
@@ -225,10 +372,8 @@ bool MiniGit::saveProjectData() {
     historyOut.flush();
     historyOut.close();
 
-    
     std::remove(historyFile.c_str());
     std::rename(historyTmp.c_str(), historyFile.c_str());
-
 
     std::string metaTmp = metadataFile + ".tmp";
     std::ofstream metaOut(metaTmp, std::ios::out | std::ios::trunc);
@@ -240,11 +385,9 @@ bool MiniGit::saveProjectData() {
         std::rename(metaTmp.c_str(), metadataFile.c_str());
     }
 
-  
     std::string urTmp = undoRedoFile + ".tmp";
     std::ofstream urOut(urTmp, std::ios::out | std::ios::trunc);
     if (urOut.is_open()) {
-     
         urOut << "[UNDO_STACK]\n";
         StackNode* uNode = undoRedo.getUndoStack().getTop();
         while (uNode != nullptr) {
@@ -261,7 +404,6 @@ bool MiniGit::saveProjectData() {
         }
         urOut << "[END_UNDO_STACK]\n";
 
-      
         urOut << "[REDO_STACK]\n";
         StackNode* rNode = undoRedo.getRedoStack().getTop();
         while (rNode != nullptr) {
@@ -304,47 +446,48 @@ bool MiniGit::loadProjectData() {
         return false;
     }
 
-    
     history.clear();
     undoRedo.clearAll();
 
     std::string line;
     int loadedVersions = 0;
 
-    
     while (std::getline(historyIn, line)) {
         if (line == "===VERSION_RECORD===") {
             int id = -1;
             std::string filename, timestamp, content;
 
             try {
-               
                 if (std::getline(historyIn, line) && line.rfind("ID:", 0) == 0) {
                     id = std::stoi(line.substr(3));
                 }
-              
                 if (std::getline(historyIn, line) && line.rfind("FILE:", 0) == 0) {
                     filename = line.substr(5);
                 }
-              
                 if (std::getline(historyIn, line) && line.rfind("TIMESTAMP:", 0) == 0) {
                     timestamp = line.substr(10);
                 }
-                
+                std::string snapshotPath;
                 std::streampos pos = historyIn.tellg();
                 if (std::getline(historyIn, line)) {
-                    if (line.rfind("SNAPSHOT:", 0) != 0) {
-                        historyIn.seekg(pos); 
+                    if (line.rfind("SNAPSHOT:", 0) == 0) {
+                        snapshotPath = line.substr(9);
+                    } else {
+                        historyIn.seekg(pos);
                     }
                 }
-                
                 if (std::getline(historyIn, line) && line == "---CONTENT_START---") {
                     while (std::getline(historyIn, line) && line != "---CONTENT_END---") {
                         content += line + "\n";
                     }
                 }
+                if (!snapshotPath.empty() && fileManager.fileExists(snapshotPath)) {
+                    std::string exactContent;
+                    if (fileManager.readFile(snapshotPath, exactContent)) {
+                        content = exactContent;
+                    }
+                }
 
-                
                 if (id != -1 && !filename.empty()) {
                     history.addVersionExplicit(id, filename, content, timestamp);
                     loadedVersions++;
@@ -358,7 +501,6 @@ bool MiniGit::loadProjectData() {
     }
     historyIn.close();
 
-   
     if (fileManager.fileExists(undoRedoFile)) {
         std::ifstream urIn(undoRedoFile, std::ios::in);
         if (urIn.is_open()) {
@@ -389,7 +531,6 @@ bool MiniGit::loadProjectData() {
             }
             urIn.close();
 
-            // Reconstruct in reverse order so original top remains on top
             for (auto it = undoItems.rbegin(); it != undoItems.rend(); ++it) {
                 undoRedo.pushUndoRaw(it->first.first, it->first.second, it->second);
             }
@@ -413,4 +554,12 @@ VersionHistory& MiniGit::getHistory() {
 
 UndoRedoManager& MiniGit::getUndoRedo() {
     return undoRedo;
+}
+
+const Search& MiniGit::getSearchEngine() const {
+    return searchEngine;
+}
+
+const Compare& MiniGit::getComparator() const {
+    return comparator;
 }

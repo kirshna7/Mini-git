@@ -1,0 +1,20 @@
+[UNDO_STACK]
+---ITEM---
+FILE:random.cpp
+DESC:Replaced content
+DATA_START
+DATA_END
+[END_UNDO_STACK]
+[REDO_STACK]
+---ITEM---
+FILE:random.cpp
+DESC:Undo: Replaced content
+DATA_START
+#include<iostream>
+using namespace std;
+int main(){
+    cout<<"Heyyy!"<<endl;
+    cout<<"Byeee!!"<<endl;
+}
+DATA_END
+[END_REDO_STACK]

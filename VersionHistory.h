@@ -41,6 +41,7 @@ public:
 
   
     Version* getLatestVersion() const;
+    Version* getLatestVersionOfFile(const std::string& filename) const;
     void displayLatestVersion() const;
 
     
