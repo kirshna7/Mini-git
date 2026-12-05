@@ -138,11 +138,11 @@ bool UndoRedoManager::undo(FileManager& fileManager) {
     undoStack.pop(filename, previousContent, description);
 
     std::string currentContent;
-    fileManager.readFile(filename, currentContent);
+    fileManager.readWorkspaceFile(filename, currentContent);
 
     redoStack.push(filename, currentContent, "Undo: " + description);
 
-    bool restored = fileManager.saveFile(filename, previousContent);
+    bool restored = fileManager.saveWorkspaceFile(filename, previousContent);
     if (restored) {
         std::cout << "[Success] UNDO executed: Restored state for '" << filename << "' (" << description << ").\n";
     }
@@ -159,11 +159,11 @@ bool UndoRedoManager::redo(FileManager& fileManager) {
     redoStack.pop(filename, nextContent, description);
 
     std::string currentContent;
-    fileManager.readFile(filename, currentContent);
+    fileManager.readWorkspaceFile(filename, currentContent);
 
     undoStack.push(filename, currentContent, "Redo: " + description);
 
-    bool reapplied = fileManager.saveFile(filename, nextContent);
+    bool reapplied = fileManager.saveWorkspaceFile(filename, nextContent);
     if (reapplied) {
         std::cout << "[Success] REDO executed: Re-applied state for '" << filename << "' (" << description << ").\n";
     }

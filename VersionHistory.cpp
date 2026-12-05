@@ -125,6 +125,20 @@ Version* VersionHistory::getLatestVersion() const {
     return tail;
 }
 
+Version* VersionHistory::getLatestVersionOfFile(const std::string& filename) const {
+    Version* latest = nullptr;
+    Version* current = head;
+    while (current != nullptr) {
+        if (current->getFilename() == filename) {
+            if (latest == nullptr || current->getVersionId() > latest->getVersionId()) {
+                latest = current;
+            }
+        }
+        current = current->getNext();
+    }
+    return latest;
+}
+
 void VersionHistory::displayLatestVersion() const {
     if (tail == nullptr) {
         std::cout << "[Notice] No versions exist yet.\n";
@@ -187,7 +201,7 @@ bool VersionHistory::restoreVersion(int versionId, const std::string& targetPath
         return false;
     }
 
-    bool fileSaved = fileManager.saveFile(targetPath, versionToRestore->getContent());
+    bool fileSaved = fileManager.saveWorkspaceFile(targetPath, versionToRestore->getContent());
     if (!fileSaved) {
         std::cerr << "[Error] Failed to write restored content to '" << targetPath << "'.\n";
         return false;

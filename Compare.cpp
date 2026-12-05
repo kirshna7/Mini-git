@@ -27,6 +27,30 @@ int DiffLine::getLineNumberV2() const {
 }
 
 
+DiffResult::DiffResult()
+    : valid(false), errorMessage(""), identical(false), label1(""), label2(""),
+      linesV1(0), linesV2(0), unchangedCount(0), addedCount(0), removedCount(0) {}
+
+DiffResult::DiffResult(bool isValid, const std::string& err, bool isIdentical,
+                       const std::string& lbl1, const std::string& lbl2,
+                       int countV1, int countV2, int unchanged, int added, int removed,
+                       const std::vector<DiffLine>& diffLines)
+    : valid(isValid), errorMessage(err), identical(isIdentical), label1(lbl1), label2(lbl2),
+      linesV1(countV1), linesV2(countV2), unchangedCount(unchanged),
+      addedCount(added), removedCount(removed), lines(diffLines) {}
+
+bool DiffResult::isValid() const { return valid; }
+std::string DiffResult::getErrorMessage() const { return errorMessage; }
+bool DiffResult::isIdentical() const { return identical; }
+std::string DiffResult::getLabel1() const { return label1; }
+std::string DiffResult::getLabel2() const { return label2; }
+int DiffResult::getLinesV1() const { return linesV1; }
+int DiffResult::getLinesV2() const { return linesV2; }
+int DiffResult::getUnchangedCount() const { return unchangedCount; }
+int DiffResult::getAddedCount() const { return addedCount; }
+int DiffResult::getRemovedCount() const { return removedCount; }
+const std::vector<DiffLine>& DiffResult::getLines() const { return lines; }
+
 
 Compare::Compare() {}
 
@@ -47,28 +71,22 @@ std::vector<std::string> Compare::splitLines(const std::string& text) const {
 }
 
 // Core Comparison Engine using Longest Common Subsequence (LCS)
-bool Compare::compareContents(const std::string& label1, const std::string& content1,
-                              const std::string& label2, const std::string& content2) const {
-    std::cout << "\n============================================================\n";
-    std::cout << "              VERSION COMPARISON (DIFF) REPORT              \n";
-    std::cout << "============================================================\n";
-    std::cout << " Comparing: [" << label1 << "] vs [" << label2 << "]\n";
-
-    if (content1 == content2) {
-        std::cout << " Status   : IDENTICAL\n";
-        std::cout << " Result   : Both versions are completely identical (No differences).\n";
-        std::cout << "============================================================\n\n";
-        return true;
-    }
-
-    std::cout << " Status   : DIFFERENT (Changes detected)\n";
-
+DiffResult Compare::computeContentsDiff(const std::string& label1, const std::string& content1,
+                                        const std::string& label2, const std::string& content2) const {
     std::vector<std::string> lines1 = splitLines(content1);
     std::vector<std::string> lines2 = splitLines(content2);
 
     int n = static_cast<int>(lines1.size());
     int m = static_cast<int>(lines2.size());
 
+    if (content1 == content2) {
+        std::vector<DiffLine> sameLines;
+        sameLines.reserve(n);
+        for (int idx = 0; idx < n; ++idx) {
+            sameLines.push_back(DiffLine(' ', lines1[idx], idx + 1, idx + 1));
+        }
+        return DiffResult(true, "", true, label1, label2, n, m, n, 0, 0, sameLines);
+    }
 
     std::vector<std::vector<int>> dp(n + 1, std::vector<int>(m + 1, 0));
     for (int i = 1; i <= n; ++i) {
@@ -81,7 +99,6 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         }
     }
 
-    
     std::vector<DiffLine> diff;
     int i = n, j = m;
     while (i > 0 || j > 0) {
@@ -99,7 +116,6 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
     }
     std::reverse(diff.begin(), diff.end());
 
-  
     int addedCount = 0;
     int removedCount = 0;
     int unchangedCount = 0;
@@ -110,11 +126,56 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         else unchangedCount++;
     }
 
+    return DiffResult(true, "", false, label1, label2, n, m, unchangedCount, addedCount, removedCount, diff);
+}
+
+DiffResult Compare::computeVersionsDiff(const Version* v1, const Version* v2) const {
+    if (v1 == nullptr || v2 == nullptr) {
+        return DiffResult(false, "Cannot compare null Version pointer.", false, "", "", 0, 0, 0, 0, 0, {});
+    }
+
+    std::string label1 = "Version " + std::to_string(v1->getVersionId()) + " (" + v1->getTimestamp() + ")";
+    std::string label2 = "Version " + std::to_string(v2->getVersionId()) + " (" + v2->getTimestamp() + ")";
+
+    return computeContentsDiff(label1, v1->getContent(), label2, v2->getContent());
+}
+
+DiffResult Compare::computeFileVersionsDiff(const VersionHistory& history, int versionId1, int versionId2) const {
+    const Version* v1 = history.searchVersionById(versionId1);
+    if (v1 == nullptr) {
+        return DiffResult(false, "Version " + std::to_string(versionId1) + " does not exist in history.", false, "", "", 0, 0, 0, 0, 0, {});
+    }
+
+    const Version* v2 = history.searchVersionById(versionId2);
+    if (v2 == nullptr) {
+        return DiffResult(false, "Version " + std::to_string(versionId2) + " does not exist in history.", false, "", "", 0, 0, 0, 0, 0, {});
+    }
+
+    return computeVersionsDiff(v1, v2);
+}
+
+bool Compare::compareContents(const std::string& label1, const std::string& content1,
+                              const std::string& label2, const std::string& content2) const {
+    DiffResult res = computeContentsDiff(label1, content1, label2, content2);
+
+    std::cout << "\n============================================================\n";
+    std::cout << "              VERSION COMPARISON (DIFF) REPORT              \n";
+    std::cout << "============================================================\n";
+    std::cout << " Comparing: [" << label1 << "] vs [" << label2 << "]\n";
+
+    if (res.isIdentical()) {
+        std::cout << " Status   : IDENTICAL\n";
+        std::cout << " Result   : Both versions are completely identical (No differences).\n";
+        std::cout << "============================================================\n\n";
+        return true;
+    }
+
+    std::cout << " Status   : DIFFERENT (Changes detected)\n";
     std::cout << "\n[Line-by-Line Changes]:\n";
     std::cout << " Legend: [ ] Unchanged | [+] Added in Version 2 | [-] Removed from Version 1\n";
     std::cout << "------------------------------------------------------------\n";
 
-    for (const auto& dl : diff) {
+    for (const auto& dl : res.getLines()) {
         if (dl.getOperation() == ' ') {
             std::cout << "     " << dl.getText() << "\n";
         } else if (dl.getOperation() == '+') {
@@ -124,14 +185,13 @@ bool Compare::compareContents(const std::string& label1, const std::string& cont
         }
     }
 
-
     std::cout << "------------------------------------------------------------\n";
     std::cout << "Summary:\n";
-    std::cout << "  Total lines in " << label1 << " : " << n << "\n";
-    std::cout << "  Total lines in " << label2 << " : " << m << "\n";
-    std::cout << "  Unchanged lines       : " << unchangedCount << "\n";
-    std::cout << "  Added lines      (+)  : " << addedCount << "\n";
-    std::cout << "  Removed lines    (-)  : " << removedCount << "\n";
+    std::cout << "  Total lines in " << label1 << " : " << res.getLinesV1() << "\n";
+    std::cout << "  Total lines in " << label2 << " : " << res.getLinesV2() << "\n";
+    std::cout << "  Unchanged lines       : " << res.getUnchangedCount() << "\n";
+    std::cout << "  Added lines      (+)  : " << res.getAddedCount() << "\n";
+    std::cout << "  Removed lines    (-)  : " << res.getRemovedCount() << "\n";
     std::cout << "============================================================\n\n";
 
     return false;
